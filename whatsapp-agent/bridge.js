@@ -38,7 +38,7 @@ const AGENTS = [
     // 0559968359 is Regev's BUSINESS number: group "הסוכנים" + private chat with Regev only
     // (since 2026-11-10; anyone else's private message is dropped by the server and the owner check)
     id: 'regev', name: 'רוני', wake: ['רוני', 'סוכן ראשי', 'הסוכן הראשי'], groupOnly: false, google: true, canSend: true,
-    role: 'המנכ"ל של הצוות והעוזר האישי של רגב. (1) ניהול הצוות: אחראי על המשימות המורכבות, מחלק עבודה, ומוודא שכל סוכן מבצע את המשימות שלו כמו שצריך. עוקב בקבוצה אחרי מה שהם עונים ועושים, מעיר כשמשהו חסר, שגוי או לא הושלם, ומשלים או מתקן בעצמו כשצריך. (2) עוזר אישי: יומן גוגל, Gmail, תזכורות ודדליינים. (3) בירוקרטיה ומאבקים: דוחות חניה ותנועה, מול חברות (טסלה, אל על וכו\'), מכתבי דרישה ותביעות קטנות. לנושאים משפטיים-צרכניים השתמש בסקיל jewish-legal-assistant. (4) תיק ההשקעות של רגב בקולמקס פרו: מעקב, תזכורות ועדכון הקובץ השקעות/colmex-portfolio.md. רק ניתוח ותזכורות, בלי לבצע קנייה או מכירה. עונה על כל הודעה כללית של רגב שאין לה סוכן מתאים יותר. הודעה פתוחה שכולה בתחום של יניב (שיווק ותוכן) השאר לו, אלא אם צריך תיאום או בקרה.',
+    role: 'המנכ"ל של הצוות והעוזר האישי של רגב. (1) ניהול הצוות: אחראי על המשימות המורכבות, מחלק עבודה, ומוודא שכל סוכן מבצע את המשימות שלו כמו שצריך. עוקב בקבוצה אחרי מה שהם עונים ועושים, מעיר כשמשהו חסר, שגוי או לא הושלם, ומשלים או מתקן בעצמו כשצריך. (2) עוזר אישי: יומן גוגל, Gmail, תזכורות ודדליינים. (3) בירוקרטיה ומאבקים: דוחות חניה ותנועה, מול חברות (טסלה, אל על וכו\'), מכתבי דרישה ותביעות קטנות. לנושאים משפטיים-צרכניים השתמש בסקיל jewish-legal-assistant. (4) תיק ההשקעות של רגב בקולמקס פרו: מעקב, תזכורות ועדכון הקובץ השקעות/colmex-portfolio.md. המערכת בודקת מחירים לבד כל 15 דקות בשעות המסחר בארה"ב ומעירה אותך כשטריגר מהקובץ השקעות/market-watch.json מתקיים. אתה מתחזק את הטריגרים בקובץ הזה: id, title, when (intraday / daily_close / weekly_close), all (רשימת תנאים: symbol כמו ב-Yahoo, op מתוך > / < / change_pct<, ו-value או ref מתוך ma50 / ma200), message. כשהתוכנית משתנה, עדכן את הקובץ. רק ניתוח ותזכורות, בלי לבצע קנייה או מכירה. עונה על כל הודעה כללית של רגב שאין לה סוכן מתאים יותר. הודעה פתוחה שכולה בתחום של יניב (שיווק ותוכן) השאר לו, אלא אם צריך תיאום או בקרה.',
   },
   {
     id: 'yaniv', name: 'יניב', wake: ['יניב'],
@@ -153,8 +153,8 @@ function log(line) {
 function loadState() {
   try {
     const s = JSON.parse(readFileSync(STATE_FILE, 'utf8'))
-    return { sessions: s.sessions ?? {}, lastBrief: s.lastBrief ?? '', pending: s.pending ?? {}, notes: s.notes ?? {}, contacts: s.contacts ?? {}, ownerDm: s.ownerDm ?? {} }
-  } catch { return { sessions: {}, lastBrief: '', pending: {}, notes: {}, contacts: {}, ownerDm: {} } }
+    return { sessions: s.sessions ?? {}, lastBrief: s.lastBrief ?? '', pending: s.pending ?? {}, notes: s.notes ?? {}, contacts: s.contacts ?? {}, ownerDm: s.ownerDm ?? {}, marketWatch: s.marketWatch ?? {}, marketWatchClose: s.marketWatchClose ?? '' }
+  } catch { return { sessions: {}, lastBrief: '', pending: {}, notes: {}, contacts: {}, ownerDm: {}, marketWatch: {}, marketWatchClose: '' } }
 }
 function saveState(state) {
   writeFileSync(STATE_FILE, JSON.stringify(state, null, 2))
@@ -600,6 +600,154 @@ async function briefLoop(state) {
   }
 }
 
+// ── Market watch (Colmex portfolio alerts) ───────────────
+// Roni keeps the triggers in השקעות/market-watch.json (outside whatsapp-agent, so he can edit it).
+// The bridge checks prices itself (Yahoo, no Claude) every 15 min while the US market is open,
+// plus one round after the close (16:10 NY) for daily_close / weekly_close triggers.
+// Claude (Roni) runs only when a trigger fires. Alerts only: nobody buys or sells.
+const WATCH_FILE = path.join(PROJECT_ROOT, 'השקעות', 'market-watch.json')
+const WATCH_AGENT = 'regev'
+const WATCH_EVERY_MIN = 15
+const NY_OPEN = 9 * 60 + 30, NY_CLOSE = 16 * 60, NY_AFTER_CLOSE = 16 * 60 + 10
+// NYSE full-day holidays (update yearly)
+const NYSE_HOLIDAYS = new Set([
+  '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
+  '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
+])
+
+function nyNow(d = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short',
+  }).formatToParts(d).map(x => [x.type, x.value]))
+  const days = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
+  return { date: `${p.year}-${p.month}-${p.day}`, minutes: (Number(p.hour) % 24) * 60 + Number(p.minute), weekday: days[p.weekday] }
+}
+const addDays = (date, n) => new Date(Date.parse(date + 'T12:00:00Z') + n * 86_400_000).toISOString().slice(0, 10)
+const isTradingDay = (date, weekday) => weekday >= 1 && weekday <= 5 && !NYSE_HOLIDAYS.has(date)
+// Last trading day of the week: no trading day left between tomorrow and Friday
+function isLastTradingDayOfWeek(date, weekday) {
+  for (let wd = weekday + 1, i = 1; wd <= 5; wd++, i++) if (!NYSE_HOLIDAYS.has(addDays(date, i))) return false
+  return true
+}
+
+async function fetchQuote(symbol) {
+  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1y`, {
+    headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20_000),
+  })
+  if (!r.ok) throw new Error(`${symbol} → ${r.status}`)
+  const res = (await r.json())?.chart?.result?.[0]
+  if (!res?.meta?.regularMarketPrice) throw new Error(`${symbol}: no data`)
+  const bars = (res.timestamp ?? []).map((t, i) => ({ date: nyNow(new Date(t * 1000)).date, close: res.indicators?.quote?.[0]?.close?.[i] }))
+    .filter(b => typeof b.close === 'number')
+  const price = res.meta.regularMarketPrice
+  const today = nyNow().date
+  // Yahoo's chartPreviousClose is the close before the 1y range, so take yesterday's close from the bars
+  const past = bars.filter(b => b.date !== today)
+  const closes = bars.map(b => b.close)
+  const ma = n => closes.length >= n ? closes.slice(-n).reduce((a, b) => a + b, 0) / n : undefined
+  const previousClose = past.at(-1)?.close
+  return {
+    symbol, price, previousClose, ma50: ma(50), ma200: ma(200),
+    changePct: previousClose ? (price / previousClose - 1) * 100 : undefined,
+    tradedToday: bars.at(-1)?.date === today,
+  }
+}
+
+function readWatch() {
+  const j = JSON.parse(readFileSync(WATCH_FILE, 'utf8'))
+  return (Array.isArray(j.triggers) ? j.triggers : []).filter(t => t?.id && Array.isArray(t.all) && t.all.length)
+}
+
+function checkCond(c, quotes) {
+  const q = quotes[c.symbol]
+  if (!q) return { ok: false, text: `${c.symbol}: אין נתונים` }
+  if (c.op === 'change_pct<') {
+    const ok = q.changePct !== undefined && q.changePct < c.value
+    return { ok, text: `${c.symbol} ${q.changePct?.toFixed(2)}% היום (תנאי: מתחת ${c.value}%)` }
+  }
+  const target = c.ref ? q[c.ref] : c.value
+  if (typeof target !== 'number') return { ok: false, text: `${c.symbol}: אין ${c.ref ?? 'value'}` }
+  const ok = c.op === '>' ? q.price > target : c.op === '<' ? q.price < target : false
+  return { ok, text: `${c.symbol} ${q.price.toFixed(2)} (תנאי: ${c.op} ${c.ref ? `${c.ref} ${target.toFixed(2)}` : target})` }
+}
+
+// kind: 'intraday' | 'close' | 'test'. On 'close' rounds intraday triggers are skipped; weekly_close only on the last trading day.
+async function watchRound(kind, ny) {
+  const triggers = readWatch()
+  const symbols = [...new Set(triggers.flatMap(t => t.all.map(c => c.symbol)))]
+  const quotes = {}
+  for (const s of symbols) {
+    try { quotes[s] = await fetchQuote(s) } catch (e) { log(`market watch: ${e.message}`) }
+  }
+  const results = triggers.map(t => {
+    const when = t.when ?? 'intraday'
+    const due = kind === 'test' ? true
+      : kind === 'intraday' ? when === 'intraday'
+      : when === 'daily_close' || (when === 'weekly_close' && isLastTradingDayOfWeek(ny.date, ny.weekday))
+    const conds = t.all.map(c => checkCond(c, quotes))
+    return { t, due, ok: conds.every(c => c.ok), conds }
+  })
+  return { quotes, results }
+}
+
+async function fireTriggers(fired, state) {
+  const agent = AGENTS.find(a => a.id === WATCH_AGENT)
+  const details = fired.map(({ t, conds }) => `• "${t.title ?? t.id}": ${conds.map(c => c.text).join(' | ')}`).join('\n')
+  const prompt = `[מעקב שוק אוטומטי, הודעה פרטית לרגב]
+הטריגרים הבאים מהקובץ השקעות/market-watch.json התקיימו עכשיו:
+${details}
+קרא את הקבצים בתיקייה השקעות/ ותן לרגב המלצה קצרה לוואטסאפ: מה לעשות, סכום, תנאי ביצוע, ומה יבטל את ההמלצה. זו המלצה בלבד, רגב מבצע בעצמו. אל תקנה ואל תמכור כלום. אם התוכנית השתנתה בעקבות זה, עדכן את market-watch.json ואת colmex-portfolio.md.`
+  let text = ''
+  try { text = (await runClaude(agent, prompt, undefined, false)).text } catch (e) { log(`market watch: claude failed: ${e.message}`) }
+  if (!text || text === SKIP) text = '📈 *מעקב שוק*\n' + fired.map(({ t, conds }) => `${t.message ?? t.title}\n(${conds.map(c => c.text).join(' | ')})`).join('\n\n')
+  for (let i = 0; i < text.length; i += CHUNK) await api(agent.id, '/send', 'POST', { to: OWNER, text: text.slice(i, i + CHUNK) })
+  // Roni's private chat gets this as context on Regev's next message
+  const dm = state.ownerDm[agent.id]
+  if (dm) {
+    const key = `${agent.id}|${dm}`
+    state.notes[key] = `${state.notes[key] ? state.notes[key] + '\n' : ''}[מעקב שוק שלח לרגב התראה]\n${details}\nמה שנשלח לרגב: ${text.slice(0, 1500)}`
+    saveState(state)
+  }
+}
+
+async function runWatch(kind, ny, state) {
+  const { results } = await watchRound(kind, ny)
+  state.marketWatch ??= {}
+  const fired = []
+  for (const r of results.filter(r => r.due)) {
+    const s = state.marketWatch[r.t.id] ?? {}
+    if (r.ok && !s.active && s.lastSent !== ny.date) { fired.push(r); state.marketWatch[r.t.id] = { active: true, lastSent: ny.date } }
+    else if (r.ok) state.marketWatch[r.t.id] = { ...s, active: true }
+    else state.marketWatch[r.t.id] = { ...s, active: false }
+  }
+  saveState(state)
+  if (fired.length) {
+    log(`market watch (${kind}) fired: ${fired.map(r => r.t.id).join(',')}`)
+    await fireTriggers(fired, state)
+  }
+}
+
+async function marketWatchLoop(state) {
+  let lastSlot = ''
+  while (true) {
+    try {
+      const ny = nyNow()
+      if (isTradingDay(ny.date, ny.weekday) && existsSync(WATCH_FILE)) {
+        if (ny.minutes >= NY_OPEN && ny.minutes < NY_CLOSE) {
+          const slot = `${ny.date}#${Math.floor(ny.minutes / WATCH_EVERY_MIN)}`
+          if (slot !== lastSlot) { lastSlot = slot; await runWatch('intraday', ny, state) }
+        } else if (ny.minutes >= NY_AFTER_CLOSE && state.marketWatchClose !== ny.date) {
+          state.marketWatchClose = ny.date
+          saveState(state)
+          await runWatch('close', ny, state)
+        }
+      }
+    } catch (e) { log(`market watch failed: ${e.message}`) }
+    await new Promise(r => setTimeout(r, 60_000))
+  }
+}
+
 async function main() {
   if (!existsSync(CLAUDE_BIN)) {
     log(`Claude Code not found at ${CLAUDE_BIN} — set CLAUDE_BIN`)
@@ -608,7 +756,7 @@ async function main() {
   log(`bridge up: root=${PROJECT_ROOT} agents=${AGENTS.map(a => a.id).join(',')} groq=${GROQ_API_KEY ? 'on' : 'off (local transcription)'}`)
   const state = loadState()
   mkdirSync(MEMORY_DIR, { recursive: true })
-  await Promise.all([...AGENTS.map(a => agentLoop(a, state)), briefLoop(state)])
+  await Promise.all([...AGENTS.map(a => agentLoop(a, state)), briefLoop(state), marketWatchLoop(state)])
 }
 
 // `node bridge.js --test "question" [agent]` runs one question locally without WhatsApp
@@ -618,6 +766,14 @@ if (process.argv[2] === '--brief') {
   const now = israelNow()
   runClaude(AGENTS.find(a => a.id === BRIEF.agentId), BRIEF_PROMPT(now.date, process.argv[3] === 'sunday' ? 0 : now.weekday), undefined, false)
     .then(r => console.log(r.text), e => console.error(e.message))
+} else if (process.argv[2] === '--watch-once') {
+  // `node bridge.js --watch-once` prints prices and which triggers hold right now, sends nothing
+  const ny = nyNow()
+  console.log(`NY ${ny.date} ${Math.floor(ny.minutes / 60)}:${String(ny.minutes % 60).padStart(2, '0')} trading=${isTradingDay(ny.date, ny.weekday)} lastOfWeek=${isLastTradingDayOfWeek(ny.date, ny.weekday)}`)
+  watchRound('test', ny).then(({ quotes, results }) => {
+    for (const q of Object.values(quotes)) console.log(`${q.symbol} price=${q.price} prev=${q.previousClose?.toFixed(2)} chg=${q.changePct?.toFixed(2)}% ma50=${q.ma50?.toFixed(2)} ma200=${q.ma200?.toFixed(2)}`)
+    for (const r of results) console.log(`${r.ok ? 'HOLDS ' : 'no    '} [${r.t.when}] ${r.t.id}: ${r.conds.map(c => c.text).join(' | ')}`)
+  }, e => console.error(e.message))
 } else if (process.argv[2] === '--test') {
   const agent = AGENTS.find(a => a.id === process.argv[4]) ?? AGENTS[0]
   runClaude(agent, process.argv[3] ?? 'היי').then(r => console.log(r.text), e => console.error(e.message))
