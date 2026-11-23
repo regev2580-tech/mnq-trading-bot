@@ -1,0 +1,26 @@
+// Syncthing: what NOT to sync between Regev's PCs.
+// The WhatsApp bridge runs on ONE machine only; its runtime state stays local.
+
+// git history: commits happen from one machine only, syncing .git risks corruption
+.git
+
+// installed dependencies: each machine installs its own (npm install / pip)
+(?d)node_modules
+(?d)__pycache__
+(?d).venv
+(?d)venv
+
+// WhatsApp bridge runtime state (conversation ids, pending sends, alerts dedupe) + logs
+whatsapp-agent/bridge-state.json
+whatsapp-agent/bridge.log
+whatsapp-agent/*.log
+
+// NT8 live data (rewritten every ~0.5s while trading; trading stays on this PC)
+מסחר/ninjatrader-mcp
+ninjatrader-mcp/data
+
+// temp / OS junk
+(?d)*.tmp
+(?d)~$*
+(?d)Thumbs.db
+(?d)desktop.ini
