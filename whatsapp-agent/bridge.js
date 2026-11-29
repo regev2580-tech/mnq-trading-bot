@@ -352,14 +352,14 @@ async function handlePendingAnswer(agent, msg, state, text) {
     const lines = []
     if (done.length) lines.push(`✅ נשלח ל${done.map(who).join(', ')}.`)
     if (failed.length) lines.push(`❌ לא הצלחתי לשלוח ל${failed.map(who).join(', ')}.`)
-    state.notes[key] = `[עדכון מהמערכת: ${lines.join(' ')} ההודעות: ${pending.sends.map(s => `${who(s)}: "${s.text}"`).join(' | ')}]`
+    state.notes[key] = `${state.notes[key] ? state.notes[key] + '\n' : ''}[עדכון מהמערכת: ${lines.join(' ')} ההודעות: ${pending.sends.map(s => `${who(s)}: "${s.text}"`).join(' | ')}]`
     saveState(state)
     await reply(agent, msg, lines.join('\n'))
     return true
   }
   if (NO_WORDS.has(t)) {
     delete state.pending[agent.id]
-    state.notes[key] = '[עדכון מהמערכת: רגב ביטל את הטיוטה, שום הודעה לא נשלחה.]'
+    state.notes[key] = `${state.notes[key] ? state.notes[key] + '\n' : ''}[עדכון מהמערכת: רגב ביטל את הטיוטה, שום הודעה לא נשלחה.]`
     saveState(state)
     await reply(agent, msg, 'בוטל, לא נשלח כלום.')
     return true
@@ -593,6 +593,13 @@ async function briefLoop(state) {
             await api(agent.id, '/send', 'POST', { to: BRIEF.to, text: text.slice(i, i + CHUNK) })
           }
           log(`[${agent.id}] morning brief sent len=${text.length}`)
+          // The brief runs in its own session; hand it to Roni's private chat so Regev's reply has context
+          const dm = state.ownerDm[agent.id]
+          if (dm) {
+            const key = `${agent.id}|${dm}`
+            state.notes[key] = `${state.notes[key] ? state.notes[key] + '\n' : ''}[הקשר: זה תקציר הבוקר ששלחת לרגב בפרטי היום (${now.date}). ההודעה הבאה של רגב היא כנראה תשובה עליו, התייחס אליה בהתאם]\n${text.slice(0, 6000)}`
+            saveState(state)
+          }
         }
       } catch (e) { log(`[${agent.id}] morning brief failed: ${e.message}`) }
     }
