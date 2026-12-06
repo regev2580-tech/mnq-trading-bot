@@ -311,7 +311,7 @@ async function downloadLink(url, key) {
   mkdirSync(dir, { recursive: true })
   const tmpl = path.join(dir, `link_${new Date().toISOString().slice(11, 19).replace(/:/g, '')}_${key.slice(-8).replace(/\W/g, '')}.%(ext)s`)
   const { code, out, err } = await runProcess(PYTHON, ['-m', 'yt_dlp', '--js-runtimes', 'node', '--no-playlist', '--no-progress', '--max-filesize', '100M',
-    '-f', 'b[ext=mp4]/bv*[ext=mp4]+ba[ext=m4a]/b', '--write-info-json', '-o', tmpl, '--print', 'after_move:filepath', url], { timeoutMs: 180_000 })
+    '-f', 'b[ext=mp4]/bv*[ext=mp4]+ba[ext=m4a]/b', '--write-info-json', '-o', tmpl, '--print', 'after_move:filepath', url], { timeoutMs: 180_000, env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' } })
   const file = out.split(/\r?\n/).filter(Boolean).at(-1)
   if (code !== 0 || !file || !existsSync(file)) throw new Error((err.split(/\r?\n/).filter(l => /ERROR/.test(l)).at(-1) ?? `exit ${code}`).slice(0, 200))
   let info = {}
