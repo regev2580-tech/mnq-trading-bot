@@ -114,7 +114,7 @@ async function startSession(sessionId) {
   // Baileys' default returns nothing, so the message stays "waiting for this message" forever
   // (this is what broke Roni's private replies to Regev). We serve it from sentStore instead.
   const sock = makeWASocket({
-    version, auth: state, logger, printQRInTerminal: false, markOnlineOnConnect: false,
+    version, auth: state, logger, markOnlineOnConnect: false,
     getMessage: async key => sentStore.get(`${sessionId}|${key.id}`),
   })
   sock.__sessionId = sessionId
@@ -170,10 +170,12 @@ async function startSession(sessionId) {
       if (isGroup && !(await isAllowedGroup(sock, remoteJid))) continue
 
       // Real phone of the sender. With LID addressing WhatsApp hides it, so take it from
-      // senderPn (1:1) / participantPn (group). If we can't prove who it is, it's not the owner.
+      // the alternate address (Baileys 7: remoteJidAlt for 1:1, participantAlt for groups; 6.x: senderPn /
+      // participantPn). Only a @s.whatsapp.net address counts. If we can't prove who it is, it's not the owner.
+      const pnOnly = j => (typeof j === 'string' && j.endsWith('@s.whatsapp.net') ? j : '')
       const rawSender = isGroup
-        ? ((msg.key.participant ?? '').endsWith('@lid') ? (msg.key.participantPn ?? '') : (msg.key.participant ?? ''))
-        : (remoteJid.endsWith('@lid') ? (msg.key.senderPn ?? '') : remoteJid)
+        ? ((msg.key.participant ?? '').endsWith('@lid') ? pnOnly(msg.key.participantAlt ?? msg.key.participantPn) : (msg.key.participant ?? ''))
+        : (remoteJid.endsWith('@lid') ? pnOnly(msg.key.remoteJidAlt ?? msg.key.senderPn) : remoteJid)
       const senderPhone = userPart(rawSender)
       const inner = unwrap(msg.message)
       const text = extractText(inner).trim()
