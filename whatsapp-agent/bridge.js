@@ -641,7 +641,8 @@ function isLastTradingDayOfWeek(date, weekday) {
   return true
 }
 
-async function fetchQuote(symbol) {
+// asOf (NY date): evaluate as of that session's close (catch-up after a missed close round)
+async function fetchQuote(symbol, asOf) {
   const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1y`, {
     headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20_000),
   })
@@ -650,17 +651,23 @@ async function fetchQuote(symbol) {
   if (!res?.meta?.regularMarketPrice) throw new Error(`${symbol}: no data`)
   const bars = (res.timestamp ?? []).map((t, i) => ({ date: nyNow(new Date(t * 1000)).date, close: res.indicators?.quote?.[0]?.close?.[i] }))
     .filter(b => typeof b.close === 'number')
-  const price = res.meta.regularMarketPrice
   const today = nyNow().date
+  let upto = bars, price = res.meta.regularMarketPrice
+  if (asOf) {
+    upto = bars.filter(b => b.date <= asOf)
+    if (upto.at(-1)?.date !== asOf) throw new Error(`${symbol}: no bar for ${asOf}`)
+    price = upto.at(-1).close
+  }
+  const ref = asOf ?? today
   // Yahoo's chartPreviousClose is the close before the 1y range, so take yesterday's close from the bars
-  const past = bars.filter(b => b.date !== today)
-  const closes = bars.map(b => b.close)
+  const past = upto.filter(b => b.date < ref)
+  const closes = upto.map(b => b.close)
   const ma = n => closes.length >= n ? closes.slice(-n).reduce((a, b) => a + b, 0) / n : undefined
   const previousClose = past.at(-1)?.close
   return {
     symbol, price, previousClose, ma50: ma(50), ma200: ma(200),
     changePct: previousClose ? (price / previousClose - 1) * 100 : undefined,
-    tradedToday: bars.at(-1)?.date === today,
+    tradedToday: upto.at(-1)?.date === ref,
   }
 }
 
@@ -683,12 +690,12 @@ function checkCond(c, quotes) {
 }
 
 // kind: 'intraday' | 'close' | 'test'. On 'close' rounds intraday triggers are skipped; weekly_close only on the last trading day.
-async function watchRound(kind, ny) {
+async function watchRound(kind, ny, asOf) {
   const triggers = readWatch()
   const symbols = [...new Set(triggers.flatMap(t => t.all.map(c => c.symbol)))]
   const quotes = {}
   for (const s of symbols) {
-    try { quotes[s] = await fetchQuote(s) } catch (e) { log(`market watch: ${e.message}`) }
+    try { quotes[s] = await fetchQuote(s, asOf) } catch (e) { log(`market watch: ${e.message}`) }
   }
   const results = triggers.map(t => {
     const when = t.when ?? 'intraday'
@@ -712,6 +719,7 @@ ${details}
   try { text = (await runClaude(agent, prompt, undefined, false)).text } catch (e) { log(`market watch: claude failed: ${e.message}`) }
   if (!text || text === SKIP) text = '📈 *מעקב שוק*\n' + fired.map(({ t, conds }) => `${t.message ?? t.title}\n(${conds.map(c => c.text).join(' | ')})`).join('\n\n')
   for (let i = 0; i < text.length; i += CHUNK) await api(agent.id, '/send', 'POST', { to: OWNER, text: text.slice(i, i + CHUNK) })
+  log(`market watch: alert sent by ${agent.id} len=${text.length}`)
   // The agent's private chat gets this as context on Regev's next message
   const dm = state.ownerDm[agent.id]
   if (dm) {
@@ -722,7 +730,7 @@ ${details}
 }
 
 async function runWatch(kind, ny, state) {
-  const { results } = await watchRound(kind, ny)
+  const { results } = await watchRound(kind, ny, kind === 'close' ? ny.date : undefined)
   state.marketWatch ??= {}
   const fired = []
   for (const r of results.filter(r => r.due)) {
@@ -738,6 +746,15 @@ async function runWatch(kind, ny, state) {
   }
 }
 
+function lastClosedSession(ny) {
+  if (isTradingDay(ny.date, ny.weekday) && ny.minutes >= NY_AFTER_CLOSE) return { date: ny.date, weekday: ny.weekday }
+  for (let i = 1; i <= 10; i++) {
+    const date = addDays(ny.date, -i), weekday = (ny.weekday - i % 7 + 7) % 7
+    if (isTradingDay(date, weekday)) return { date, weekday }
+  }
+  return null
+}
+
 async function marketWatchLoop(state) {
   let lastSlot = ''
   while (true) {
@@ -747,11 +764,16 @@ async function marketWatchLoop(state) {
         if (ny.minutes >= NY_OPEN && ny.minutes < NY_CLOSE) {
           const slot = `${ny.date}#${Math.floor(ny.minutes / WATCH_EVERY_MIN)}`
           if (slot !== lastSlot) { lastSlot = slot; await runWatch('intraday', ny, state) }
-        } else if (ny.minutes >= NY_AFTER_CLOSE && state.marketWatchClose !== ny.date) {
-          state.marketWatchClose = ny.date
-          saveState(state)
-          await runWatch('close', ny, state)
         }
+      }
+      // Close round for the latest finished session. If the PC was off at 16:10 NY (23:10 Israel),
+      // it runs as soon as the bridge is up, on that session's closing prices.
+      const last = lastClosedSession(ny)
+      if (last && existsSync(WATCH_FILE) && (state.marketWatchClose ?? '') < last.date) {
+        state.marketWatchClose = last.date
+        saveState(state)
+        if (last.date !== ny.date) log(`market watch: catch-up close round for ${last.date}`)
+        await runWatch('close', last, state)
       }
     } catch (e) { log(`market watch failed: ${e.message}`) }
     await new Promise(r => setTimeout(r, 60_000))
@@ -780,7 +802,9 @@ if (process.argv[2] === '--brief') {
   // `node bridge.js --watch-once` prints prices and which triggers hold right now, sends nothing
   const ny = nyNow()
   console.log(`NY ${ny.date} ${Math.floor(ny.minutes / 60)}:${String(ny.minutes % 60).padStart(2, '0')} trading=${isTradingDay(ny.date, ny.weekday)} lastOfWeek=${isLastTradingDayOfWeek(ny.date, ny.weekday)}`)
-  watchRound('test', ny).then(({ quotes, results }) => {
+  const asOf = process.argv[3] // optional NY date: evaluate on that session's close
+  if (asOf) console.log(`as of close ${asOf}`)
+  watchRound('test', ny, asOf).then(({ quotes, results }) => {
     for (const q of Object.values(quotes)) console.log(`${q.symbol} price=${q.price} prev=${q.previousClose?.toFixed(2)} chg=${q.changePct?.toFixed(2)}% ma50=${q.ma50?.toFixed(2)} ma200=${q.ma200?.toFixed(2)}`)
     for (const r of results) console.log(`${r.ok ? 'HOLDS ' : 'no    '} [${r.t.when}] ${r.t.id}: ${r.conds.map(c => c.text).join(' | ')}`)
   }, e => console.error(e.message))
