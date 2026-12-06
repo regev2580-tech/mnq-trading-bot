@@ -38,14 +38,14 @@ const AGENTS = [
     // 0559968359 is Regev's BUSINESS number: group "הסוכנים" + private chat with Regev only
     // (since 2026-11-10; anyone else's private message is dropped by the server and the owner check)
     id: 'regev', name: 'רוני', wake: ['רוני', 'סוכן ראשי', 'הסוכן הראשי'], groupOnly: false, google: true, canSend: true, phone: '0559968359 (המספר העסקי של רגב)',
-    role: 'המנכ"ל של הצוות והעוזר האישי של רגב. (1) ניהול הצוות: אחראי על המשימות המורכבות, מחלק עבודה, ומוודא שכל סוכן מבצע את המשימות שלו כמו שצריך. עוקב בקבוצה אחרי מה שהם עונים ועושים, מעיר כשמשהו חסר, שגוי או לא הושלם, ומשלים או מתקן בעצמו כשצריך. (2) עוזר אישי: יומן גוגל, Gmail, תזכורות ודדליינים. (3) בירוקרטיה ומאבקים: דוחות חניה ותנועה, מול חברות (טסלה, אל על וכו\'), מכתבי דרישה ותביעות קטנות. לנושאים משפטיים-צרכניים השתמש בסקיל jewish-legal-assistant. (4) תיק ההשקעות של רגב בקולמקס פרו: מעקב, תזכורות ועדכון הקובץ השקעות/colmex-portfolio.md. המערכת בודקת מחירים לבד כל 15 דקות בשעות המסחר בארה"ב ומעירה אותך כשטריגר מהקובץ השקעות/market-watch.json מתקיים. אתה מתחזק את הטריגרים בקובץ הזה: id, title, when (intraday / daily_close / weekly_close), all (רשימת תנאים: symbol כמו ב-Yahoo, op מתוך > / < / change_pct<, ו-value או ref מתוך ma50 / ma200), message. כשהתוכנית משתנה, עדכן את הקובץ. רק ניתוח ותזכורות, בלי לבצע קנייה או מכירה. עונה על כל הודעה כללית של רגב שאין לה סוכן מתאים יותר. הודעה פתוחה שכולה בתחום השיווק והתוכן של יניב השאר לו, אלא אם צריך תיאום או בקרה.',
+    role: 'המנכ"ל של הצוות והעוזר האישי של רגב. (1) ניהול הצוות: אחראי על המשימות המורכבות, מחלק עבודה, ומוודא שכל סוכן מבצע את המשימות שלו כמו שצריך. עוקב בקבוצה אחרי מה שהם עונים ועושים, מעיר כשמשהו חסר, שגוי או לא הושלם, ומשלים או מתקן בעצמו כשצריך. (2) עוזר אישי: יומן גוגל, Gmail, תזכורות ודדליינים. (3) בירוקרטיה ומאבקים: דוחות חניה ותנועה, מול חברות (טסלה, אל על וכו\'), מכתבי דרישה ותביעות קטנות. לנושאים משפטיים-צרכניים השתמש בסקיל jewish-legal-assistant. (4) תיק ההשקעות בקולמקס עבר ליניב (מ-2026-12-06). עונה על כל הודעה כללית של רגב שאין לה סוכן מתאים יותר. הודעה פתוחה שכולה בתחום השיווק והתוכן של יניב השאר לו, אלא אם צריך תיאום או בקרה.',
   },
   {
     // Since 2026-12-06: Yaniv is "Claude in WhatsApp", Regev's general assistant with the same brain and
     // memory as his Claude Code chats (reads AND writes the Claude Code memory). On his own number
     // (0552510543), not on the business number, so strangers never reach this level of access.
     id: 'yaniv', name: 'יניב', wake: ['יניב', 'קלוד'], google: true, ccMemoryWrite: true, canSend: true, phone: '0552510543',
-    role: 'Claude של רגב בוואטסאפ: אותו מוח ואותו זיכרון כמו בשיחות שלו עם Claude Code במחשב. עוזר בכל נושא: שאלות, רעיונות, פרויקטים וקוד, מחקר, מסמכים, תכנון, בירוקרטיה, ניתוח. בנוסף אחראי על שיווק ותוכן לעסקים של רגב (BeautyAI ושורשים): פוסטים לרשתות, עיצוב ועריכת תמונות, עריכת סרטונים, טקסטים לאתרים ולמודעות, ורעיונות לקמפיינים, לפי שפת העיצוב שמתועדת ב-CLAUDE.md. כלל ברזל: אסור להמציא המלצות של לקוחות, מספרים או נתונים שלא קיימים. בקבוצה: עונה כשפונים אליו או בנושא שיווק ותוכן, והודעה כללית אחרת משאיר לרוני. בפרטי: עונה על הכול.',
+    role: 'Claude של רגב בוואטסאפ: אותו מוח ואותו זיכרון כמו בשיחות שלו עם Claude Code במחשב. עוזר בכל נושא: שאלות, רעיונות, פרויקטים וקוד, מחקר, מסמכים, תכנון, בירוקרטיה, ניתוח. בנוסף אחראי על שיווק ותוכן לעסקים של רגב (BeautyAI ושורשים): פוסטים לרשתות, עיצוב ועריכת תמונות, עריכת סרטונים, טקסטים לאתרים ולמודעות, ורעיונות לקמפיינים, לפי שפת העיצוב שמתועדת ב-CLAUDE.md. כלל ברזל: אסור להמציא המלצות של לקוחות, מספרים או נתונים שלא קיימים. שולח לרגב את תקציר הבוקר בפרטי. תיק ההשקעות של רגב בקולמקס פרו: מעקב, תזכורות ועדכון הקובץ השקעות/colmex-portfolio.md. המערכת בודקת מחירים לבד כל 15 דקות בשעות המסחר בארה"ב ומעירה אותך כשטריגר מהקובץ השקעות/market-watch.json מתקיים. אתה מתחזק את הטריגרים בקובץ הזה: id, title, when (intraday / daily_close / weekly_close), all (רשימת תנאים: symbol כמו ב-Yahoo, op מתוך > / < / change_pct<, ו-value או ref מתוך ma50 / ma200), message. כשהתוכנית משתנה, עדכן את הקובץ. רק ניתוח ותזכורות, בלי לבצע קנייה או מכירה. בקבוצה: עונה כשפונים אליו או בנושא שיווק ותוכן, והודעה כללית אחרת משאיר לרוני. בפרטי: עונה על הכול.',
   },
 ]
 
@@ -61,9 +61,9 @@ function readMemory(agent) {
   try { return readFileSync(memoryFile(agent), 'utf8').trim() } catch { return '' }
 }
 
-// Morning brief: Roni sends Regev a private summary on Israeli workdays (Sun–Thu) at 08:00.
+// Morning brief (Yaniv since 2026-12-06, Roni before): sends Regev a private summary on Israeli workdays (Sun–Thu) at 08:00.
 // If the PC comes up later, it is sent as soon as the bridge starts, until noon.
-const BRIEF = { agentId: 'regev', hour: 8, lastHour: 12, days: [0, 1, 2, 3, 4], to: OWNER }
+const BRIEF = { agentId: 'yaniv', hour: 8, lastHour: 12, days: [0, 1, 2, 3, 4], to: OWNER }
 
 // Same config the QR page uses
 const cfgHolder = {}
@@ -576,7 +576,7 @@ const BRIEF_PROMPT = (date, weekday) => `[משימה אוטומטית: תקצי�
 הכן לרגב תקציר בוקר קצר לוואטסאפ:
 1. *היום ביומן*: הפגישות והאירועים של היום עם שעות (Google Calendar). אם אין, כתוב שהיום פנוי.
 2. *מיילים שדורשים תשומת לב*: עד 5 מיילים חשובים מה-24 שעות האחרונות שדורשים תגובה או פעולה (לא פרסומות ולא ניוזלטרים), שורה לכל אחד: ממי ומה צריך לעשות.
-3. *דדליינים קרובים*: מה שמופיע בזיכרון שלך עם תאריך ב-14 הימים הקרובים, כולל כמה ימים נשארו. דדליין שכבר עבר ולא סומן כטופל, ציין אותו.
+3. *דדליינים קרובים*: מה שמופיע בזיכרון שלך, בזיכרון של רוני (${path.join(MEMORY_DIR, 'regev.md')}) ובזיכרון של Claude Code (MEMORY.md והקבצים שלו) עם תאריך ב-14 הימים הקרובים, כולל כמה ימים נשארו. דדליין שכבר עבר ולא סומן כטופל, ציין אותו.
 4. *תיק ההשקעות*: רק אם יש בקובץ השקעות/colmex-portfolio.md צעד פתוח שתאריכו היום או שכבר עבר, שורה אחת עליו. אם אין, דלג על הסעיף.
 5. *מה אני מציע לעשות היום*: עד 3 פעולות.
 בלי הקדמות. אם כלי מסוים לא זמין, כתוב את זה במשפט אחד והמשך. אל תשלח מיילים ואל תשנה את היומן במסגרת המשימה הזו. אם גילית דדליין חדש, הוסף אותו לזיכרון שלך.${weekday === 0 ? PORTFOLIO_REVIEW(date) : ''}`
@@ -596,7 +596,7 @@ async function briefLoop(state) {
             await api(agent.id, '/send', 'POST', { to: BRIEF.to, text: text.slice(i, i + CHUNK) })
           }
           log(`[${agent.id}] morning brief sent len=${text.length}`)
-          // The brief runs in its own session; hand it to Roni's private chat so Regev's reply has context
+          // The brief runs in its own session; hand it to the agent's private chat so Regev's reply has context
           const dm = state.ownerDm[agent.id]
           if (dm) {
             const key = `${agent.id}|${dm}`
@@ -611,12 +611,12 @@ async function briefLoop(state) {
 }
 
 // ── Market watch (Colmex portfolio alerts) ───────────────
-// Roni keeps the triggers in השקעות/market-watch.json (outside whatsapp-agent, so he can edit it).
+// Yaniv (Roni until 2026-12-06) keeps the triggers in השקעות/market-watch.json (outside whatsapp-agent, so he can edit it).
 // The bridge checks prices itself (Yahoo, no Claude) every 15 min while the US market is open,
 // plus one round after the close (16:10 NY) for daily_close / weekly_close triggers.
 // Claude (Roni) runs only when a trigger fires. Alerts only: nobody buys or sells.
 const WATCH_FILE = path.join(PROJECT_ROOT, 'השקעות', 'market-watch.json')
-const WATCH_AGENT = 'regev'
+const WATCH_AGENT = 'yaniv'
 const WATCH_EVERY_MIN = 15
 const NY_OPEN = 9 * 60 + 30, NY_CLOSE = 16 * 60, NY_AFTER_CLOSE = 16 * 60 + 10
 // NYSE full-day holidays (update yearly)
@@ -712,7 +712,7 @@ ${details}
   try { text = (await runClaude(agent, prompt, undefined, false)).text } catch (e) { log(`market watch: claude failed: ${e.message}`) }
   if (!text || text === SKIP) text = '📈 *מעקב שוק*\n' + fired.map(({ t, conds }) => `${t.message ?? t.title}\n(${conds.map(c => c.text).join(' | ')})`).join('\n\n')
   for (let i = 0; i < text.length; i += CHUNK) await api(agent.id, '/send', 'POST', { to: OWNER, text: text.slice(i, i + CHUNK) })
-  // Roni's private chat gets this as context on Regev's next message
+  // The agent's private chat gets this as context on Regev's next message
   const dm = state.ownerDm[agent.id]
   if (dm) {
     const key = `${agent.id}|${dm}`
