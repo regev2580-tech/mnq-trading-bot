@@ -13,7 +13,7 @@
 //   files stay unreadable.
 // - Voice: Groq Whisper (GROQ_API_KEY in whatsapp-agent/.env), falling back to local
 //   transcribe.py. Images/videos/files are saved under whatsapp-media/ for the agent to open.
-import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync } from 'fs'
+import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, readdirSync, statSync, rmSync } from 'fs'
 import { spawn } from 'child_process'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -342,6 +342,26 @@ function describeLink(url, key) {
     })())
   }
   return linkCache.get(key)
+}
+
+// Downloaded link videos are only needed while the agents look at them: delete them (video, info,
+// frames) an hour after download. Videos Regev sends directly are kept.
+const LINK_KEEP_MS = 60 * 60_000
+function cleanupLinkDownloads() {
+  let removed = 0
+  try {
+    for (const day of readdirSync(MEDIA_ROOT)) {
+      const dir = path.join(MEDIA_ROOT, day)
+      for (const name of readdirSync(dir).filter(n => n.startsWith('link_'))) {
+        const f = path.join(dir, name)
+        if (Date.now() - statSync(f).mtimeMs > LINK_KEEP_MS) { rmSync(f, { recursive: true, force: true }); removed++ }
+      }
+    }
+  } catch {}
+  if (removed) log(`link cleanup: removed ${removed} item(s)`)
+}
+async function cleanupLoop() {
+  while (true) { cleanupLinkDownloads(); await new Promise(r => setTimeout(r, 10 * 60_000)) }
 }
 
 async function describeLinks(msg, text) {
@@ -842,7 +862,7 @@ async function main() {
   log(`bridge up: root=${PROJECT_ROOT} agents=${AGENTS.map(a => a.id).join(',')} groq=${GROQ_API_KEY ? 'on' : 'off (local transcription)'}`)
   const state = loadState()
   mkdirSync(MEMORY_DIR, { recursive: true })
-  await Promise.all([...AGENTS.map(a => agentLoop(a, state)), briefLoop(state), marketWatchLoop(state)])
+  await Promise.all([...AGENTS.map(a => agentLoop(a, state)), briefLoop(state), marketWatchLoop(state), cleanupLoop()])
 }
 
 // `node bridge.js --test "question" [agent]` runs one question locally without WhatsApp
