@@ -4,3 +4,5 @@ sessions/
 config.local.js
 bridge-state.json
 bridge.log
+google-health.secret.json
+google-health-token.json

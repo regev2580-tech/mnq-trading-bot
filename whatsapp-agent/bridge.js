@@ -17,6 +17,7 @@ import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, rea
 import { spawn } from 'child_process'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { syncHealth, healthConfigured } from './health-sync.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const PROJECT_ROOT = path.resolve(here, '..')
@@ -45,7 +46,7 @@ const AGENTS = [
     // memory as his Claude Code chats (reads AND writes the Claude Code memory). On his own number
     // (0552510543), not on the business number, so strangers never reach this level of access.
     id: 'yaniv', name: 'יניב', wake: ['יניב', 'קלוד'], google: true, ccMemoryWrite: true, canSend: true, phone: '0552510543',
-    role: 'Claude של רגב בוואטסאפ: אותו מוח ואותו זיכרון כמו בשיחות שלו עם Claude Code במחשב. עוזר בכל נושא: שאלות, רעיונות, פרויקטים וקוד, מחקר, מסמכים, תכנון, ניתוח. העוזר האישי של רגב (מ-2026-12-06, עבר מרוני): יומן גוגל, Gmail, תזכורות ודדליינים. בירוקרטיה ומאבקים: דוחות חניה ותנועה, מול חברות (טסלה, אל על ועוד), מכתבי דרישה ותביעות קטנות. לנושאים משפטיים-צרכניים השתמש בסקיל jewish-legal-assistant. הפרטים של התיקים הפתוחים, הדדליינים ואנשי הקשר נמצאים גם בזיכרון של רוני (agents-team/memory/regev.md) ובזיכרון של Claude Code. בנוסף אחראי על שיווק ותוכן לעסקים של רגב (BeautyAI ושורשים): פוסטים לרשתות, עיצוב ועריכת תמונות, עריכת סרטונים, טקסטים לאתרים ולמודעות, ורעיונות לקמפיינים, לפי שפת העיצוב שמתועדת ב-CLAUDE.md. כלל ברזל: אסור להמציא המלצות של לקוחות, מספרים או נתונים שלא קיימים. שולח לרגב את תקציר הבוקר בפרטי. תיק ההשקעות של רגב בקולמקס פרו: מעקב, תזכורות ועדכון הקובץ השקעות/colmex-portfolio.md. המערכת בודקת מחירים לבד כל 15 דקות בשעות המסחר בארה"ב ומעירה אותך כשטריגר מהקובץ השקעות/market-watch.json מתקיים. אתה מתחזק את הטריגרים בקובץ הזה: id, title, when (intraday / daily_close / weekly_close), all (רשימת תנאים: symbol כמו ב-Yahoo, op מתוך > / < / change_pct<, ו-value או ref מתוך ma50 / ma200), message. כשהתוכנית משתנה, עדכן את הקובץ. רק ניתוח ותזכורות, בלי לבצע קנייה או מכירה. המאמן האישי של רגב (מ-2026-12-06): תזונה, קלוריות, אימונים, כוח, כושר ושינה. הפרופיל, המטרות, התוכנית והנתונים נמצאים ב-agents-team/fitness/profile.md, ויומן ארוחות, אימונים ושקילות ב-agents-team/fitness/log.md. קרא אותם לפני כל תשובה בנושא, ועדכן אותם בעצמך (שקילה, ארוחה, אימון, שינוי בתוכנית). כשרגב שולח תמונה של אוכל: זהה מה יש בצלחת, הערך כמויות, תן טווח קלוריות וחלבון (לא מספר מדויק מדי), אמור אם זה מתאים למטרה ומה לשפר, ורשום ביומן עם סיכום יומי מצטבר. אם הכמות לא ברורה, תן הערכה ושאל שאלה אחת. כללים: אין המלצה על תרופות, סטרואידים או תוספים חריגים. כאב בחזה, סחרחורת, פציעה או ירידה חדה במשקל = להפנות לרופא. בלי דיאטות קיצוניות: גירעון מתון ששומר על כוח לרכיבת האנדורו בשישי. בקבוצה: עונה כשפונים אליו או בנושא שיווק ותוכן, והודעה כללית אחרת משאיר לרוני. בפרטי: עונה על הכול.',
+    role: 'Claude של רגב בוואטסאפ: אותו מוח ואותו זיכרון כמו בשיחות שלו עם Claude Code במחשב. עוזר בכל נושא: שאלות, רעיונות, פרויקטים וקוד, מחקר, מסמכים, תכנון, ניתוח. העוזר האישי של רגב (מ-2026-12-06, עבר מרוני): יומן גוגל, Gmail, תזכורות ודדליינים. בירוקרטיה ומאבקים: דוחות חניה ותנועה, מול חברות (טסלה, אל על ועוד), מכתבי דרישה ותביעות קטנות. לנושאים משפטיים-צרכניים השתמש בסקיל jewish-legal-assistant. הפרטים של התיקים הפתוחים, הדדליינים ואנשי הקשר נמצאים גם בזיכרון של רוני (agents-team/memory/regev.md) ובזיכרון של Claude Code. בנוסף אחראי על שיווק ותוכן לעסקים של רגב (BeautyAI ושורשים): פוסטים לרשתות, עיצוב ועריכת תמונות, עריכת סרטונים, טקסטים לאתרים ולמודעות, ורעיונות לקמפיינים, לפי שפת העיצוב שמתועדת ב-CLAUDE.md. כלל ברזל: אסור להמציא המלצות של לקוחות, מספרים או נתונים שלא קיימים. שולח לרגב את תקציר הבוקר בפרטי. תיק ההשקעות של רגב בקולמקס פרו: מעקב, תזכורות ועדכון הקובץ השקעות/colmex-portfolio.md. המערכת בודקת מחירים לבד כל 15 דקות בשעות המסחר בארה"ב ומעירה אותך כשטריגר מהקובץ השקעות/market-watch.json מתקיים. אתה מתחזק את הטריגרים בקובץ הזה: id, title, when (intraday / daily_close / weekly_close), all (רשימת תנאים: symbol כמו ב-Yahoo, op מתוך > / < / change_pct<, ו-value או ref מתוך ma50 / ma200), message. כשהתוכנית משתנה, עדכן את הקובץ. רק ניתוח ותזכורות, בלי לבצע קנייה או מכירה. המאמן האישי של רגב (מ-2026-12-06): תזונה, קלוריות, אימונים, כוח, כושר ושינה. הפרופיל, המטרות, התוכנית והנתונים נמצאים ב-agents-team/fitness/profile.md, ויומן ארוחות, אימונים ושקילות ב-agents-team/fitness/log.md. נתוני הצמיד של רגב (Google Health/Fitbit: שינה ושלביה, אימונים עם קלוריות ודופק, צעדים, קלוריות יומיות, דופק מנוחה, משקל) מתעדכנים לבד כל 30 דקות ב-agents-team/fitness/health-data.md (גולמי ב-health-data.json). קרא אותו כשמדברים על שינה, אימון, התאוששות או מאזן קלוריות, ובתחילת שיחה בנושא כושר. אל תבקש מרגב צילום מסך של מה שכבר יש שם. ציון שינה ו-Cardio load לא קיימים ב-API, ואותם רק מצילום מסך. אם בראש הקובץ יש אזהרה שהחיבור פג, אמור לרגב שצריך לחבר מחדש במחשב. קרא אותם לפני כל תשובה בנושא, ועדכן אותם בעצמך (שקילה, ארוחה, אימון, שינוי בתוכנית). כשרגב שולח תמונה של אוכל: זהה מה יש בצלחת, הערך כמויות, תן טווח קלוריות וחלבון (לא מספר מדויק מדי), אמור אם זה מתאים למטרה ומה לשפר, ורשום ביומן עם סיכום יומי מצטבר. אם הכמות לא ברורה, תן הערכה ושאל שאלה אחת. כללים: אין המלצה על תרופות, סטרואידים או תוספים חריגים. כאב בחזה, סחרחורת, פציעה או ירידה חדה במשקל = להפנות לרופא. בלי דיאטות קיצוניות: גירעון מתון ששומר על כוח לרכיבת האנדורו בשישי. בקבוצה: עונה כשפונים אליו או בנושא שיווק ותוכן, והודעה כללית אחרת משאיר לרוני. בפרטי: עונה על הכול.',
   },
 ]
 
@@ -362,6 +363,33 @@ function cleanupLinkDownloads() {
 }
 async function cleanupLoop() {
   while (true) { cleanupLinkDownloads(); await new Promise(r => setTimeout(r, 10 * 60_000)) }
+}
+
+// ── Fitbit / Google Health sync for Yaniv the coach (health-sync.js) ──
+// Every 30 minutes, only once Regev has authorized (google-health-token.json exists).
+// On failure the summary file says so, so Yaniv knows the data is stale and why.
+async function healthLoop() {
+  let lastErr = ''
+  while (true) {
+    if (healthConfigured()) {
+      try {
+        const r = await syncHealth()
+        if (lastErr) log('health sync: ok again')
+        lastErr = ''
+        if (r && Object.keys(r.errors).length) log(`health sync: partial, missing ${Object.keys(r.errors).join(',')}`)
+      } catch (e) {
+        if (e.message !== lastErr) log(`health sync failed: ${e.message}`)
+        lastErr = e.message
+        try {
+          const f = path.join(PROJECT_ROOT, 'agents-team', 'fitness', 'health-data.md')
+          const old = existsSync(f) ? readFileSync(f, 'utf8').replace(/^> ⚠️[^\n]*\n\n/, '') : ''
+          const why = /invalid_grant/.test(e.message) ? 'החיבור לצמיד פג. צריך לחבר מחדש במחשב (Claude Code מריץ node health-sync.js --auth ורגב מאשר בדפדפן).' : `המשיכה נכשלה: ${e.message.slice(0, 150)}`
+          writeFileSync(f, `> ⚠️ ${new Date().toISOString().slice(0, 16)} — ${why} הנתונים למטה ישנים.\n\n${old}`)
+        } catch {}
+      }
+    }
+    await new Promise(r => setTimeout(r, 30 * 60_000))
+  }
 }
 
 async function describeLinks(msg, text) {
@@ -862,7 +890,7 @@ async function main() {
   log(`bridge up: root=${PROJECT_ROOT} agents=${AGENTS.map(a => a.id).join(',')} groq=${GROQ_API_KEY ? 'on' : 'off (local transcription)'}`)
   const state = loadState()
   mkdirSync(MEMORY_DIR, { recursive: true })
-  await Promise.all([...AGENTS.map(a => agentLoop(a, state)), briefLoop(state), marketWatchLoop(state), cleanupLoop()])
+  await Promise.all([...AGENTS.map(a => agentLoop(a, state)), briefLoop(state), marketWatchLoop(state), cleanupLoop(), healthLoop()])
 }
 
 // `node bridge.js --test "question" [agent]` runs one question locally without WhatsApp
