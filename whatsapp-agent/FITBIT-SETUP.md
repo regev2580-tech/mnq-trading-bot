@@ -27,3 +27,7 @@ Not in the API: Sleep score, Cardio load (still from Regev's screenshots).
 
 ## Re-auth
 If `health-data.md` starts with "החיבור לצמיד פג" (invalid_grant): run step 7 again.
+
+## Status 2026-12-10
+Connected; field names verified against real responses. Regev is a test user (Testing mode): token expires 2026-12-17 13:37 UTC.
+"Publish app" was greyed out until the Branding page is completed. Band: "Fitbit Air", worn continuously since 2026-12-07.

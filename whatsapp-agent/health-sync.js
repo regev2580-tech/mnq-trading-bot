@@ -92,7 +92,7 @@ async function auth() {
       } catch (e) { res.end('error: ' + e.message); srv.close(); reject(e) }
     }).listen(PORT, () => {
       console.log('opening browser for Google consent…')
-      exec(`start "" "${url}"`)
+      exec(`start "" "${url}"`, { shell: "cmd.exe" })
     })
   })
   console.log('token saved')
@@ -131,6 +131,10 @@ async function list(p, max = 4) {
 const ymd = d => d.toISOString().slice(0, 10)
 const dateObj = d => ({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() })
 const hm = min => (min == null ? '?' : `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, '0')}`)
+// API instants are UTC + an offset ("7200s"): shift to Regev's wall clock, "YYYY-MM-DDTHH:MM"
+const local = (iso, off) => (iso ? new Date(Date.parse(iso) + (parseFloat(off) || 0) * 1000).toISOString().slice(0, 16) : '')
+const dayOf = d => (d?.year ? `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}` : '')
+const wd = d => ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'][new Date(d + 'T12:00:00Z').getUTCDay()]
 const secs = s => (typeof s === 'string' ? parseFloat(s) : s)
 const enc = f => encodeURIComponent(f)
 
@@ -146,7 +150,7 @@ export async function syncHealth({ raw = false } = {}) {
   await tryIt('exercise', () => list(`/dataTypes/exercise/dataPoints:reconcile?pageSize=25&filter=${enc(`exercise.interval.civil_start_time >= "${fromDay}T00:00:00"`)}`))
   await tryIt('restingHr', () => list(`/dataTypes/daily-resting-heart-rate/dataPoints?pageSize=${DAYS + 2}`, 1))
   await tryIt('weight', () => list(`/dataTypes/weight/dataPoints?pageSize=10`, 1))
-  const range = { start: { date: dateObj(from) }, end: { date: dateObj(now) } }
+  const range = { start: { date: dateObj(from) }, end: { date: dateObj(new Date(now.getTime() + 86400000)) } }
   for (const t of ['steps', 'total-calories', 'active-zone-minutes']) {
     await tryIt(t, () => post(`/dataTypes/${t}/dataPoints:dailyRollUp`, { range, windowSizeDays: 1 }))
   }
@@ -169,41 +173,38 @@ function summarize(now, R, errors) {
     const s = p.summary ?? {}
     const st = Object.fromEntries((s.stagesSummary ?? []).map(x => [x.type, x.minutes]))
     const eff = s.minutesAsleep && s.minutesInSleepPeriod ? Math.round(100 * s.minutesAsleep / s.minutesInSleepPeriod) : null
-    const end = p.interval?.civilEndTime ?? p.interval?.endTime ?? ''
-    const start = p.interval?.civilStartTime ?? p.interval?.startTime ?? ''
-    L.push(`- ${String(end).slice(0, 10)} | ${String(start).slice(11, 16)}→${String(end).slice(11, 16)} | שינה ${hm(s.minutesAsleep)} | ער ${s.minutesAwake ?? '?'} דק' | עמוקה ${st.DEEP ?? '?'} REM ${st.REM ?? '?'} קלה ${st.LIGHT ?? '?'} | יעילות ${eff ?? '?'}%${p.metadata?.mainSleep === false ? ' | תנומה' : ''}`)
+    const end = local(p.interval?.endTime, p.interval?.endUtcOffset)
+    const start = local(p.interval?.startTime, p.interval?.startUtcOffset)
+    L.push(`- בוקר יום ${wd(String(end).slice(0, 10))} ${String(end).slice(0, 10)} | ${String(start).slice(11, 16)}→${String(end).slice(11, 16)} | שינה ${hm(s.minutesAsleep)} | ער ${s.minutesAwake ?? '?'} דק' | עמוקה ${st.DEEP ?? '?'} REM ${st.REM ?? '?'} קלה ${st.LIGHT ?? '?'} | יעילות ${eff ?? '?'}%${p.metadata?.mainSleep === false ? ' | תנומה' : ''}`)
   }
   if (!R.sleep?.length) L.push('- אין נתונים')
 
+  const zones = z => (z ? ` | דקות בדופק: קל ${zm(z.lightTime)}, בינוני ${zm(z.moderateTime)}, גבוה ${zm(z.vigorousTime)}, שיא ${zm(z.peakTime)}` : '')
+  const zm = t => Math.round((parseFloat(t) || 0) / 60)
   L.push('', '## אימונים')
   for (const p of (R.exercise ?? []).map(x => x.exercise ?? x)) {
     const m = p.metricsSummary ?? {}
-    const start = p.interval?.civilStartTime ?? p.interval?.startTime ?? ''
-    L.push(`- ${String(start).slice(0, 16).replace('T', ' ')} | ${p.displayName ?? p.exerciseType ?? '?'} | ${hm(secs(p.activeDuration) / 60)} | ${m.caloriesKcal != null ? Math.round(m.caloriesKcal) : '?'} קק"ל | דופק ממוצע ${m.averageHeartRateBeatsPerMinute ?? '?'} | דקות אזור פעיל ${m.activeZoneMinutes ?? '?'}`)
+    const start = local(p.interval?.startTime, p.interval?.startUtcOffset)
+    L.push(`- יום ${wd(String(start).slice(0, 10))} ${String(start).slice(0, 16).replace('T', ' ')} | ${p.displayName ?? p.exerciseType ?? '?'} | ${hm(secs(p.activeDuration) / 60)} | ${m.caloriesKcal != null ? Math.round(m.caloriesKcal) : '?'} קק"ל | דופק ממוצע ${m.averageHeartRateBeatsPerMinute ?? '?'} ${zones(m.heartRateZoneDurations)}`)
   }
   if (!R.exercise?.length) L.push('- אין אימונים מתועדים')
 
-  L.push('', '## יומי (צעדים / קלוריות / דקות אזור פעיל / דופק מנוחה)')
+  L.push('', '## יומי', 'היום עדיין חלקי. יום בלי דופק מנוחה = הצמיד כנראה לא היה על היד, ואז הקלוריות והצעדים לא אמינים.')
   const daily = {}
-  const put = (key, arr) => {
-    for (const p of arr ?? []) {
-      const d = p.civilStartTime ?? p.startTime ?? p.date ?? p.interval?.civilStartTime ?? p.dailyRollupDataPoint?.civilStartTime
-      const day = typeof d === 'object' && d ? `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}` : String(d ?? '').slice(0, 10)
-      const val = JSON.stringify(p).match(/"(?:count|countSum|sum|kcal|kcalSum|value|minutes|minutesSum|beatsPerMinute|totalMinutes)"\s*:\s*"?([\d.]+)/)
-      if (day && val) (daily[day] ??= {})[key] = Math.round(parseFloat(val[1]))
-    }
-  }
-  const pts = r => r?.rollupDataPoints ?? r?.dataPoints ?? (Array.isArray(r) ? r : [])
-  put('steps', pts(R.steps)); put('kcal', pts(R['total-calories'])); put('azm', pts(R['active-zone-minutes']))
-  put('rhr', (R.restingHr ?? []).map(x => ({ ...(x.dailyRestingHeartRate ?? x), date: (x.dailyRestingHeartRate ?? x).date })))
+  const roll = (key, r, f) => { for (const p of r?.rollupDataPoints ?? []) { const d = dayOf(p.civilStartTime?.date); if (d) (daily[d] ??= {})[key] = Math.round(f(p)) } }
+  roll('steps', R.steps, p => +p.steps?.countSum || 0)
+  roll('kcal', R['total-calories'], p => +p.totalCalories?.kcalSum || 0)
+  roll('azm', R['active-zone-minutes'], p => Object.values(p.activeZoneMinutes ?? {}).reduce((a, x) => a + (+x || 0), 0))
+  const first = ymd(new Date(now.getTime() - DAYS * 86400000))
+  for (const x of R.restingHr ?? []) { const r = x.dailyRestingHeartRate, d = dayOf(r?.date); if (d >= first) (daily[d] ??= {}).rhr = +r.beatsPerMinute }
   const days = Object.keys(daily).sort()
-  for (const d of days) { const v = daily[d]; L.push(`- ${d} | ${v.steps ?? '?'} צעדים | ${v.kcal ?? '?'} קק"ל | ${v.azm ?? '?'} דק' | מנוחה ${v.rhr ?? '?'}`) }
-  if (!days.length) L.push('- לא פוענח (ראה health-data.json)')
+  for (const d of days) { const v = daily[d]; L.push(`- ${d} יום ${wd(d)} | ${v.steps ?? 0} צעדים | ${v.kcal ?? '?'} קק"ל שריפה | ${v.azm ?? 0} דקות אזור פעיל | דופק מנוחה ${v.rhr ?? 'אין'}`) }
+  if (!days.length) L.push('- אין נתונים')
 
   L.push('', '## משקל')
-  const w = (R.weight ?? []).map(x => x.weight ?? x)
-  if (w.length) for (const p of w.slice(-5)) L.push(`- ${JSON.stringify(p).slice(0, 160)}`)
-  else L.push('- אין שקילות בצמיד')
+  const w = (R.weight ?? []).map(x => x.weight).filter(x => x?.weightGrams)
+    .map(x => `- ${dayOf(x.sampleTime?.civilTime?.date)} | ${(x.weightGrams / 1000).toFixed(1)} ק"ג`).sort()
+  L.push(...(w.length ? w.slice(-5) : ['- אין שקילות']))
 
   if (Object.keys(errors).length) {
     L.push('', '## שגיאות במשיכה (לא להציג לרגב, רק לדעת שהנתון חסר)')
