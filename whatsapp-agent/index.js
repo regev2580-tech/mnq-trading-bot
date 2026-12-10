@@ -30,7 +30,7 @@ app.use((req, res, next) => {
 // ── AUTH: shared secret. Fail-closed if not configured. /health stays open for Railway.
 const API_SECRET = process.env.AGENT_API_SECRET
 app.use((req, res, next) => {
-  if (req.path === '/health') return next()
+  if (req.path === '/health' || (req.method === 'GET' && req.path === '/oauth/health')) return next()
   if (!API_SECRET) return res.status(503).json({ error: 'server misconfigured: AGENT_API_SECRET missing' })
   if (req.get('x-api-secret') !== API_SECRET) return res.status(401).json({ error: 'unauthorized' })
   next()
@@ -529,6 +529,34 @@ app.delete('/session/:sessionId', async (req, res) => {
   await rm(path.join(SESSIONS_DIR, sessionId), { recursive: true, force: true }).catch(() => {})
   dlog(`[${sessionId}] disconnected by request, auth wiped`)
   res.json({ ok: true })
+})
+
+// ── Google Health re-approval from Regev's phone ──
+// The only public page besides /health. The bridge registers a random `state` (authenticated), and
+// this page does nothing for any other state. Without code: forwards to Google's consent page.
+// With code: holds it until the bridge collects it. The code alone is useless (needs the client
+// secret + PKCE verifier, which exist only on Regev's PC).
+const oauthWait = new Map() // state → { url, code, error, at }
+const OAUTH_IDLE_MS = 10 * 60_000 // the bridge polls every few seconds, so a live link never idles out
+const STATE_RE = /^[A-Za-z0-9_-]{32,64}$/
+const oauthPage = text => `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>הצמיד</title><body style="font-family:sans-serif;text-align:center;padding:20vh 24px;font-size:1.4rem">${text}</body></html>`
+app.get('/oauth/health', (req, res) => {
+  res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer')
+  const w = oauthWait.get(String(req.query.state ?? ''))
+  if (!w || Date.now() - w.at > OAUTH_IDLE_MS) return res.status(410).send(oauthPage('הקישור כבר לא בתוקף.<br>כתוב ליניב: <b>חבר צמיד</b>'))
+  if (req.query.error) { w.error = String(req.query.error).slice(0, 100); return res.send(oauthPage('לא אישרת.<br>אפשר לכתוב ליניב שוב: <b>חבר צמיד</b>')) }
+  if (req.query.code) { w.code = String(req.query.code).slice(0, 2000); return res.send(oauthPage('קיבלתי.<br>אפשר לסגור, יניב יאשר לך בוואטסאפ.')) }
+  res.redirect(302, w.url)
+})
+app.post('/oauth/health/poll', (req, res) => {
+  const { state, url } = req.body ?? {}
+  if (!STATE_RE.test(state ?? '') || !String(url).startsWith('https://accounts.google.com/')) return res.status(400).json({ error: 'bad request' })
+  for (const [k, v] of oauthWait) if (Date.now() - v.at > OAUTH_IDLE_MS) oauthWait.delete(k)
+  const w = oauthWait.get(state) ?? {}
+  const { code, error } = w
+  if (code || error) oauthWait.delete(state)
+  else oauthWait.set(state, { url, at: Date.now() })
+  res.json({ code, error })
 })
 
 app.get('/health', (_, res) => res.json({ ok: true, sessions: sessions.size }))

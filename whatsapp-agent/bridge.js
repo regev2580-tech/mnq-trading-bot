@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, rea
 import { spawn } from 'child_process'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { syncHealth, healthConfigured } from './health-sync.js'
+import { syncHealth, healthConfigured, hasWebClient, refreshExpiresAt, newLink, finishLink, auth as healthAuthOnPc } from './health-sync.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const PROJECT_ROOT = path.resolve(here, '..')
@@ -46,7 +46,7 @@ const AGENTS = [
     // memory as his Claude Code chats (reads AND writes the Claude Code memory). On his own number
     // (0552510543), not on the business number, so strangers never reach this level of access.
     id: 'yaniv', name: 'יניב', wake: ['יניב', 'קלוד'], google: true, ccMemoryWrite: true, canSend: true, phone: '0552510543',
-    role: 'Claude של רגב בוואטסאפ: אותו מוח ואותו זיכרון כמו בשיחות שלו עם Claude Code במחשב. עוזר בכל נושא: שאלות, רעיונות, פרויקטים וקוד, מחקר, מסמכים, תכנון, ניתוח. העוזר האישי של רגב (מ-2026-12-06, עבר מרוני): יומן גוגל, Gmail, תזכורות ודדליינים. בירוקרטיה ומאבקים: דוחות חניה ותנועה, מול חברות (טסלה, אל על ועוד), מכתבי דרישה ותביעות קטנות. לנושאים משפטיים-צרכניים השתמש בסקיל jewish-legal-assistant. הפרטים של התיקים הפתוחים, הדדליינים ואנשי הקשר נמצאים גם בזיכרון של רוני (agents-team/memory/regev.md) ובזיכרון של Claude Code. בנוסף אחראי על שיווק ותוכן לעסקים של רגב (BeautyAI ושורשים): פוסטים לרשתות, עיצוב ועריכת תמונות, עריכת סרטונים, טקסטים לאתרים ולמודעות, ורעיונות לקמפיינים, לפי שפת העיצוב שמתועדת ב-CLAUDE.md. כלל ברזל: אסור להמציא המלצות של לקוחות, מספרים או נתונים שלא קיימים. שולח לרגב את תקציר הבוקר בפרטי. תיק ההשקעות של רגב בקולמקס פרו: מעקב, תזכורות ועדכון הקובץ השקעות/colmex-portfolio.md. המערכת בודקת מחירים לבד כל 15 דקות בשעות המסחר בארה"ב ומעירה אותך כשטריגר מהקובץ השקעות/market-watch.json מתקיים. אתה מתחזק את הטריגרים בקובץ הזה: id, title, when (intraday / daily_close / weekly_close), all (רשימת תנאים: symbol כמו ב-Yahoo, op מתוך > / < / change_pct<, ו-value או ref מתוך ma50 / ma200), message. כשהתוכנית משתנה, עדכן את הקובץ. רק ניתוח ותזכורות, בלי לבצע קנייה או מכירה. המאמן האישי של רגב (מ-2026-12-06): תזונה, קלוריות, אימונים, כוח, כושר ושינה. הפרופיל, המטרות, התוכנית והנתונים נמצאים ב-agents-team/fitness/profile.md, ויומן ארוחות, אימונים ושקילות ב-agents-team/fitness/log.md. נתוני הצמיד של רגב (Google Health/Fitbit: שינה ושלביה, אימונים עם קלוריות ודופק, צעדים, קלוריות יומיות, דופק מנוחה, משקל) מתעדכנים לבד כל 30 דקות ב-agents-team/fitness/health-data.md (גולמי ב-health-data.json). קרא אותו כשמדברים על שינה, אימון, התאוששות או מאזן קלוריות, ובתחילת שיחה בנושא כושר. אל תבקש מרגב צילום מסך של מה שכבר יש שם. ציון שינה ו-Cardio load לא קיימים ב-API, ואותם רק מצילום מסך. אם בראש הקובץ יש אזהרה שהחיבור פג, אמור לרגב שצריך לחבר מחדש במחשב. קרא אותם לפני כל תשובה בנושא, ועדכן אותם בעצמך (שקילה, ארוחה, אימון, שינוי בתוכנית). כשרגב שולח תמונה של אוכל: זהה מה יש בצלחת, הערך כמויות, תן טווח קלוריות וחלבון (לא מספר מדויק מדי), אמור אם זה מתאים למטרה ומה לשפר, ורשום ביומן עם סיכום יומי מצטבר. אם הכמות לא ברורה, תן הערכה ושאל שאלה אחת. כללים: אין המלצה על תרופות, סטרואידים או תוספים חריגים. כאב בחזה, סחרחורת, פציעה או ירידה חדה במשקל = להפנות לרופא. בלי דיאטות קיצוניות: גירעון מתון ששומר על כוח לרכיבת האנדורו בשישי. בקבוצה: עונה כשפונים אליו או בנושא שיווק ותוכן, והודעה כללית אחרת משאיר לרוני. בפרטי: עונה על הכול.',
+    role: 'Claude של רגב בוואטסאפ: אותו מוח ואותו זיכרון כמו בשיחות שלו עם Claude Code במחשב. עוזר בכל נושא: שאלות, רעיונות, פרויקטים וקוד, מחקר, מסמכים, תכנון, ניתוח. העוזר האישי של רגב (מ-2026-12-06, עבר מרוני): יומן גוגל, Gmail, תזכורות ודדליינים. בירוקרטיה ומאבקים: דוחות חניה ותנועה, מול חברות (טסלה, אל על ועוד), מכתבי דרישה ותביעות קטנות. לנושאים משפטיים-צרכניים השתמש בסקיל jewish-legal-assistant. הפרטים של התיקים הפתוחים, הדדליינים ואנשי הקשר נמצאים גם בזיכרון של רוני (agents-team/memory/regev.md) ובזיכרון של Claude Code. בנוסף אחראי על שיווק ותוכן לעסקים של רגב (BeautyAI ושורשים): פוסטים לרשתות, עיצוב ועריכת תמונות, עריכת סרטונים, טקסטים לאתרים ולמודעות, ורעיונות לקמפיינים, לפי שפת העיצוב שמתועדת ב-CLAUDE.md. כלל ברזל: אסור להמציא המלצות של לקוחות, מספרים או נתונים שלא קיימים. שולח לרגב את תקציר הבוקר בפרטי. תיק ההשקעות של רגב בקולמקס פרו: מעקב, תזכורות ועדכון הקובץ השקעות/colmex-portfolio.md. המערכת בודקת מחירים לבד כל 15 דקות בשעות המסחר בארה"ב ומעירה אותך כשטריגר מהקובץ השקעות/market-watch.json מתקיים. אתה מתחזק את הטריגרים בקובץ הזה: id, title, when (intraday / daily_close / weekly_close), all (רשימת תנאים: symbol כמו ב-Yahoo, op מתוך > / < / change_pct<, ו-value או ref מתוך ma50 / ma200), message. כשהתוכנית משתנה, עדכן את הקובץ. רק ניתוח ותזכורות, בלי לבצע קנייה או מכירה. המאמן האישי של רגב (מ-2026-12-06): תזונה, קלוריות, אימונים, כוח, כושר ושינה. הפרופיל, המטרות, התוכנית והנתונים נמצאים ב-agents-team/fitness/profile.md, ויומן ארוחות, אימונים ושקילות ב-agents-team/fitness/log.md. נתוני הצמיד של רגב (Google Health/Fitbit: שינה ושלביה, אימונים עם קלוריות ודופק, צעדים, קלוריות יומיות, דופק מנוחה, משקל) מתעדכנים לבד כל 30 דקות ב-agents-team/fitness/health-data.md (גולמי ב-health-data.json). קרא אותו כשמדברים על שינה, אימון, התאוששות או מאזן קלוריות, ובתחילת שיחה בנושא כושר. אל תבקש מרגב צילום מסך של מה שכבר יש שם. ציון שינה ו-Cardio load לא קיימים ב-API, ואותם רק מצילום מסך. אם בראש הקובץ יש אזהרה שהחיבור פג, אמור לרגב לכתוב לך בפרטי בדיוק: חבר צמיד. המערכת תשלח לו את האישור לבד. קרא אותם לפני כל תשובה בנושא, ועדכן אותם בעצמך (שקילה, ארוחה, אימון, שינוי בתוכנית). כשרגב שולח תמונה של אוכל: זהה מה יש בצלחת, הערך כמויות, תן טווח קלוריות וחלבון (לא מספר מדויק מדי), אמור אם זה מתאים למטרה ומה לשפר, ורשום ביומן עם סיכום יומי מצטבר. אם הכמות לא ברורה, תן הערכה ושאל שאלה אחת. כללים: אין המלצה על תרופות, סטרואידים או תוספים חריגים. כאב בחזה, סחרחורת, פציעה או ירידה חדה במשקל = להפנות לרופא. בלי דיאטות קיצוניות: גירעון מתון ששומר על כוח לרכיבת האנדורו בשישי. בקבוצה: עונה כשפונים אליו או בנושא שיווק ותוכן, והודעה כללית אחרת משאיר לרוני. בפרטי: עונה על הכול.',
   },
 ]
 
@@ -158,8 +158,8 @@ function log(line) {
 function loadState() {
   try {
     const s = JSON.parse(readFileSync(STATE_FILE, 'utf8'))
-    return { sessions: s.sessions ?? {}, lastBrief: s.lastBrief ?? '', pending: s.pending ?? {}, notes: s.notes ?? {}, contacts: s.contacts ?? {}, ownerDm: s.ownerDm ?? {}, marketWatch: s.marketWatch ?? {}, marketWatchClose: s.marketWatchClose ?? '' }
-  } catch { return { sessions: {}, lastBrief: '', pending: {}, notes: {}, contacts: {}, ownerDm: {}, marketWatch: {}, marketWatchClose: '' } }
+    return { sessions: s.sessions ?? {}, lastBrief: s.lastBrief ?? '', pending: s.pending ?? {}, notes: s.notes ?? {}, contacts: s.contacts ?? {}, ownerDm: s.ownerDm ?? {}, marketWatch: s.marketWatch ?? {}, marketWatchClose: s.marketWatchClose ?? '', healthLink: s.healthLink ?? null, healthNotified: s.healthNotified ?? '', healthBroken: s.healthBroken ?? false }
+  } catch { return { sessions: {}, lastBrief: '', pending: {}, notes: {}, contacts: {}, ownerDm: {}, marketWatch: {}, marketWatchClose: '', healthLink: null, healthNotified: '', healthBroken: false } }
 }
 function saveState(state) {
   writeFileSync(STATE_FILE, JSON.stringify(state, null, 2))
@@ -368,27 +368,103 @@ async function cleanupLoop() {
 // ── Fitbit / Google Health sync for Yaniv the coach (health-sync.js) ──
 // Every 30 minutes, only once Regev has authorized (google-health-token.json exists).
 // On failure the summary file says so, so Yaniv knows the data is stale and why.
-async function healthLoop() {
+async function healthLoop(state) {
   let lastErr = ''
   while (true) {
     if (healthConfigured()) {
       try {
         const r = await syncHealth()
         if (lastErr) log('health sync: ok again')
+        if (state.healthBroken) { state.healthBroken = false; saveState(state) }
         lastErr = ''
         if (r && Object.keys(r.errors).length) log(`health sync: partial, missing ${Object.keys(r.errors).join(',')}`)
       } catch (e) {
         if (e.message !== lastErr) log(`health sync failed: ${e.message}`)
         lastErr = e.message
+        if (e.code === 'invalid_grant' && !state.healthBroken) { state.healthBroken = true; saveState(state) }
         try {
           const f = path.join(PROJECT_ROOT, 'agents-team', 'fitness', 'health-data.md')
           const old = existsSync(f) ? readFileSync(f, 'utf8').replace(/^> ⚠️[^\n]*\n\n/, '') : ''
-          const why = /invalid_grant/.test(e.message) ? 'החיבור לצמיד פג. צריך לחבר מחדש במחשב (Claude Code מריץ node health-sync.js --auth ורגב מאשר בדפדפן).' : `המשיכה נכשלה: ${e.message.slice(0, 150)}`
+          const why = /invalid_grant/.test(e.message) ? 'החיבור לצמיד פג. רגב צריך לכתוב ליניב בפרטי: חבר צמיד.' : `המשיכה נכשלה: ${e.message.slice(0, 150)}`
           writeFileSync(f, `> ⚠️ ${new Date().toISOString().slice(0, 16)} — ${why} הנתונים למטה ישנים.\n\n${old}`)
         } catch {}
       }
     }
     await new Promise(r => setTimeout(r, 30 * 60_000))
+  }
+}
+
+// Reconnecting the band. Google kills the approval every 7 days (the app is in Testing mode).
+// 12 hours before that, or once it's dead, Yaniv tells Regev (08:00-22:00, at most once a day).
+// With a Web OAuth client he approves from his phone: a link → relay → here. Without one, "חבר צמיד"
+// opens the approval in this PC's browser. All in code, no Claude, so it can't be triggered by content.
+const HEALTH_AGENT = 'yaniv'
+const HEALTH_WARN_MS = 12 * 3600_000
+const HEALTH_CMD = /^(?:יניב[,\s]+)?(?:ת?חבר|תתחבר|לחבר|חידוש|תחדש|חדש)\s+(?:לי\s+)?(?:מחדש\s+)?(?:את\s+)?(?:ל|ה)?צמיד(?:\s+(?:שלי|מחדש|בבקשה))*[.!]*$/u
+let pcAuthBusy = false
+const healthSay = text => api(HEALTH_AGENT, '/send', 'POST', { to: OWNER, text })
+
+async function startHealthLink(state, why) {
+  if (hasWebClient()) {
+    const link = newLink(`${RELAY}/oauth/health`)
+    await pollHealthLink(link) // registers it on the relay, so the link already works when it arrives
+    state.healthLink = link; saveState(state)
+    await healthSay(`${why}\n\nלחץ כאן, סמן "בחירת הכול" ואשר:\n${RELAY}/oauth/health?state=${link.state}`)
+  } else await healthSay(`${why}\n\nכשאתה ליד המחשב, כתוב לי *חבר צמיד* ואפתח לך שם את האישור.`)
+}
+async function pollHealthLink(link) {
+  const r = await fetch(`${RELAY}/oauth/health/poll`, {
+    method: 'POST', headers: { 'x-api-secret': secret, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ state: link.state, url: link.url }),
+  })
+  if (!r.ok) throw new Error(`oauth poll → ${r.status}`)
+  return r.json()
+}
+async function healthReconnected(state) {
+  state.healthBroken = false; state.healthNotified = ''; saveState(state)
+  await syncHealth()
+  await healthSay('✅ הצמיד מחובר, והנתונים מעודכנים.')
+  log('health: reconnected')
+}
+async function handleHealthCommand(agent, msg, state, text) {
+  if (agent.id !== HEALTH_AGENT || msg.isGroup || msg.media || !HEALTH_CMD.test(text)) return false
+  if (hasWebClient()) { await startHealthLink(state, 'בשמחה, הנה הקישור לחיבור הצמיד.'); return true }
+  if (pcAuthBusy) { await healthSay('החלון כבר פתוח במחשב ומחכה לאישור שלך.'); return true }
+  pcAuthBusy = true
+  healthAuthOnPc()
+    .then(() => healthReconnected(state))
+    .catch(e => { log(`health pc auth: ${e.message}`); return healthSay(e.code === 'missing_scopes' ? 'לא כל ההרשאות סומנו. כתוב לי שוב *חבר צמיד* וסמן "בחירת הכול".' : 'החיבור לא הושלם. כתוב לי שוב *חבר צמיד*.') })
+    .catch(() => {})
+    .finally(() => { pcAuthBusy = false })
+  await healthSay('פתחתי לך חלון במחשב. סמן "בחירת הכול" ואשר.')
+  return true
+}
+async function healthReconnectLoop(state) {
+  while (true) {
+    try {
+      const link = state.healthLink
+      if (link) {
+        const { code, error } = await pollHealthLink(link)
+        if (code || error || Date.now() - link.at > 48 * 3600_000) {
+          if (state.healthLink === link) { state.healthLink = null; saveState(state) }
+        }
+        if (code) {
+          try { await finishLink(link, code); await healthReconnected(state) } catch (e) {
+            log(`health link: ${e.message}`)
+            await healthSay(e.code === 'missing_scopes' ? 'לא כל ההרשאות סומנו. כתוב לי *חבר צמיד* וסמן "בחירת הכול".' : 'החיבור לא הושלם. כתוב לי *חבר צמיד* ואשלח קישור חדש.')
+          }
+        }
+      }
+      const exp = refreshExpiresAt()
+      const dead = state.healthBroken || (exp && exp < Date.now())
+      const now = israelNow()
+      if (healthConfigured() && (dead || (exp && exp - Date.now() < HEALTH_WARN_MS)) && now.hour >= 8 && now.hour < 22 && state.healthNotified !== now.date && !pcAuthBusy) {
+        await startHealthLink(state, dead ? '⌚ הצמיד התנתק.' : '⌚ החיבור לצמיד עומד להתנתק.')
+        state.healthNotified = now.date; saveState(state)
+        log('health: reconnect notice sent')
+      }
+    } catch (e) { log(`health reconnect: ${e.message}`); await new Promise(r => setTimeout(r, 60_000)) }
+    await new Promise(r => setTimeout(r, state.healthLink ? 4_000 : 60_000))
   }
 }
 
@@ -519,6 +595,7 @@ async function handle(agent, msg, state) {
     return
   }
   if (!msg.isGroup && state.ownerDm[agent.id] !== msg.jid) { state.ownerDm[agent.id] = msg.jid; saveState(state) }
+  if (await handleHealthCommand(agent, msg, state, text)) return
   if (agent.canSend && await handlePendingAnswer(agent, msg, state, text)) return
 
   let trigger = msg.trigger
@@ -890,7 +967,7 @@ async function main() {
   log(`bridge up: root=${PROJECT_ROOT} agents=${AGENTS.map(a => a.id).join(',')} groq=${GROQ_API_KEY ? 'on' : 'off (local transcription)'}`)
   const state = loadState()
   mkdirSync(MEMORY_DIR, { recursive: true })
-  await Promise.all([...AGENTS.map(a => agentLoop(a, state)), briefLoop(state), marketWatchLoop(state), cleanupLoop(), healthLoop()])
+  await Promise.all([...AGENTS.map(a => agentLoop(a, state)), briefLoop(state), marketWatchLoop(state), cleanupLoop(), healthLoop(state), healthReconnectLoop(state)])
 }
 
 // `node bridge.js --test "question" [agent]` runs one question locally without WhatsApp

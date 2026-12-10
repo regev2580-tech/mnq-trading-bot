@@ -31,3 +31,8 @@ If `health-data.md` starts with "החיבור לצמיד פג" (invalid_grant): 
 ## Status 2026-12-10
 Connected; field names verified against real responses. Regev is a test user (Testing mode): token expires 2026-12-17 13:37 UTC.
 "Publish app" was greyed out until the Branding page is completed. Band: "Fitbit Air", worn continuously since 2026-12-07.
+
+## Approving from the phone (one-time)
+https://console.cloud.google.com/auth/clients/create?project=regev-health → Web application → Authorized redirect URI
+`https://whatsapp-agent-production-83c7.up.railway.app/oauth/health` → Create → Download JSON → save as
+`whatsapp-agent/google-health-web.secret.json`. Takes effect without a restart.

@@ -6,3 +6,4 @@ bridge-state.json
 bridge.log
 google-health.secret.json
 google-health-token.json
+google-health-web.secret.json

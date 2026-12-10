@@ -16,11 +16,14 @@
 import { createServer } from 'http'
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs'
 import { exec } from 'child_process'
+import { randomBytes, createHash } from 'crypto'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const CRED_FILE = path.join(here, 'google-health.secret.json')
+// Optional second OAuth client (type "Web application"): lets Regev approve from his phone via the relay
+const WEB_CRED_FILE = path.join(here, 'google-health-web.secret.json')
 const TOKEN_FILE = path.join(here, 'google-health-token.json')
 const OUT_DIR = path.resolve(here, '..', 'agents-team', 'fitness')
 const API = 'https://health.googleapis.com/v4/users/me'
@@ -35,8 +38,10 @@ const SCOPES = [
 
 export const healthConfigured = () => existsSync(CRED_FILE) && existsSync(TOKEN_FILE)
 
-function client() {
-  const j = JSON.parse(readFileSync(CRED_FILE, 'utf8'))
+export const hasWebClient = () => existsSync(WEB_CRED_FILE)
+// A refresh token works only with the client that issued it, so the token file remembers which one
+function client(kind = 'desktop') {
+  const j = JSON.parse(readFileSync(kind === 'web' ? WEB_CRED_FILE : CRED_FILE, 'utf8'))
   const c = j.installed ?? j.web ?? j
   return { id: c.client_id, secret: c.client_secret }
 }
@@ -67,30 +72,56 @@ function saveToken(t, old = {}) {
 async function accessToken() {
   const tok = JSON.parse(readFileSync(TOKEN_FILE, 'utf8'))
   if (tok.access_token && tok.expires_at > Date.now()) return tok.access_token
-  const c = client()
+  const c = client(tok.client)
   const t = await tokenRequest({ client_id: c.id, client_secret: c.secret, refresh_token: tok.refresh_token, grant_type: 'refresh_token' })
   return saveToken(t, tok).access_token
 }
 
-async function auth() {
+export function refreshExpiresAt() {
+  try { return JSON.parse(readFileSync(TOKEN_FILE, 'utf8')).refresh_expires_at ?? null } catch { return null }
+}
+
+const consentUrl = (c, redirect, state, verifier) => 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+  client_id: c.id, redirect_uri: redirect, response_type: 'code', access_type: 'offline',
+  prompt: 'consent', scope: SCOPES.join(' '), state,
+  code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
+})
+async function exchange(c, code, redirect, verifier, kind) {
+  const t = await tokenRequest({ client_id: c.id, client_secret: c.secret, code, redirect_uri: redirect, code_verifier: verifier, grant_type: 'authorization_code' })
+  const granted = (t.scope ?? '').split(' ')
+  if (!SCOPES.every(x => granted.includes(x))) { const e = new Error('not all permissions were granted'); e.code = 'missing_scopes'; throw e }
+  if (!t.refresh_token) throw new Error('no refresh token')
+  saveToken(t, { client: kind })
+}
+const rand = () => randomBytes(32).toString('base64url')
+
+// Approval from the phone: newLink() → Regev opens it → the relay hands the code to the bridge → finishLink()
+export function newLink(redirect) {
+  const state = rand(), verifier = rand()
+  return { state, verifier, redirect, url: consentUrl(client('web'), redirect, state, verifier), at: Date.now() }
+}
+export const finishLink = (link, code) => exchange(client('web'), code, link.redirect, link.verifier, 'web')
+
+// Approval on this PC: opens the browser and waits up to 15 minutes
+export async function auth() {
   const c = client()
-  const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
-    client_id: c.id, redirect_uri: REDIRECT, response_type: 'code', access_type: 'offline',
-    prompt: 'consent', scope: SCOPES.join(' '),
-  })
+  const state = rand(), verifier = rand()
+  const url = consentUrl(c, REDIRECT, state, verifier)
   await new Promise((resolve, reject) => {
     const srv = createServer(async (req, res) => {
       const q = new URL(req.url, REDIRECT).searchParams
-      if (!q.get('code') && !q.get('error')) { res.end(); return }
+      if (q.get('state') !== state || (!q.get('code') && !q.get('error'))) { res.end(); return }
       try {
         if (q.get('error')) throw new Error(q.get('error'))
-        const t = await tokenRequest({ client_id: c.id, client_secret: c.secret, code: q.get('code'), redirect_uri: REDIRECT, grant_type: 'authorization_code' })
-        saveToken(t)
+        await exchange(c, q.get('code'), REDIRECT, verifier, 'desktop')
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
         res.end('<h2 dir="rtl" style="font-family:sans-serif">מחובר. אפשר לסגור את החלון.</h2>')
         srv.close(); resolve()
       } catch (e) { res.end('error: ' + e.message); srv.close(); reject(e) }
-    }).listen(PORT, () => {
+    })
+    srv.on('error', reject)
+    setTimeout(() => { srv.close(); reject(new Error('approval timed out')) }, 15 * 60_000).unref()
+    srv.listen(PORT, 'localhost', () => {
       console.log('opening browser for Google consent…')
       exec(`start "" "${url}"`, { shell: "cmd.exe" })
     })
