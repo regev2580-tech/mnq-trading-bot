@@ -12,6 +12,9 @@ Write-Host ""
 if (-not $env:ANTHROPIC_API_KEY) {
     $env:ANTHROPIC_API_KEY = [System.Environment]::GetEnvironmentVariable("ANTHROPIC_API_KEY","User")
 }
+# Anthropic key: kept in a private file, not a Windows variable, so Claude Code stays on the claude.ai subscription
+$KeyFile = Join-Path $env:USERPROFILE ".secrets\anthropic-api-key.txt"
+if (-not $env:ANTHROPIC_API_KEY -and (Test-Path $KeyFile)) { $env:ANTHROPIC_API_KEY = (Get-Content $KeyFile -Raw).Trim() }
 if (-not $env:ANTHROPIC_API_KEY) {
     $key = Read-Host "ANTHROPIC_API_KEY"
     $env:ANTHROPIC_API_KEY = $key.Trim()

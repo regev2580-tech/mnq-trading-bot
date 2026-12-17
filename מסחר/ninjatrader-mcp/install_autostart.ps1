@@ -7,6 +7,9 @@ $JimmyDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $PythonExe = (python -c "import sys; print(sys.executable)").Trim()
 $ScriptPath = "$JimmyDir\jimmy_server.py"
 $ApiKey    = $env:ANTHROPIC_API_KEY
+# Anthropic key: kept in a private file, not a Windows variable, so Claude Code stays on the claude.ai subscription
+$KeyFile = Join-Path $env:USERPROFILE ".secrets\anthropic-api-key.txt"
+if (-not $ApiKey -and (Test-Path $KeyFile)) { $ApiKey = (Get-Content $KeyFile -Raw).Trim() }
 
 if (-not $ApiKey) {
     $ApiKey = Read-Host "הכנס ANTHROPIC_API_KEY (יישמר ב-Task Scheduler)"

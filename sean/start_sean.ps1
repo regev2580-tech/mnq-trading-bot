@@ -18,6 +18,9 @@ if (Test-Path $envFile) {
 # מפתח Anthropic מה-User env (עדיפות על ה-.env)
 $userKey = [System.Environment]::GetEnvironmentVariable("ANTHROPIC_API_KEY", "User")
 if ($userKey) { $env:ANTHROPIC_API_KEY = $userKey }
+# Anthropic key: kept in a private file, not a Windows variable, so Claude Code stays on the claude.ai subscription
+$KeyFile = Join-Path $env:USERPROFILE ".secrets\anthropic-api-key.txt"
+if (-not $userKey -and (Test-Path $KeyFile)) { $env:ANTHROPIC_API_KEY = (Get-Content $KeyFile -Raw).Trim() }
 
 Write-Host ""
 Write-Host "╔══════════════════════════════════════╗" -ForegroundColor Magenta
