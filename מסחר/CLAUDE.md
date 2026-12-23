@@ -244,11 +244,6 @@ Distribution:  30,807 → 30,495 (-312 pts, vol 250,000+)
 → שוק חזר לאזור הAccumulation
 ```
 
-**רמות לסשן הבא (2026-06-04):**
-- PDH: 30,807.75 (CDH היום)
-- PDL: 30,495.5 (CDL היום)
-- אם פותח מתחת PDL → bias bear continuation
-- אם פותח מעל True Day Open (30,706) → bias bull recovery
 
 ---
 
@@ -323,7 +318,7 @@ CVD > 8,000 rising = momentum mode
 ### שלב 1 — NT8 (לפני הכל)
 ```
 1. NinjaTrader 8 → NinjaScript Editor → Compile (F5) אם שינית קוד
-2. גרף חדש: MNQ 06-26 | 5M Volumetric | Bid Ask delta | 3 Days to load
+2. גרף חדש: MNQ (החוזה הפעיל) | 5M Volumetric | Bid Ask delta | 3 Days to load
 3. ClaudeOrderFlow indicator → הוסף על הגרף
 4. ClaudeStrategy → Sim101 → Enable
 5. בדוק: orderflow.json timestamp מתחלף כל ~0.5 שניות
@@ -344,18 +339,14 @@ CVD > 8,000 rising = momentum mode
 /nt-orderflow   → orderflow score + סיגנל אם תנאים מתקיימים
 ```
 
-### חוזים עתידיים — לוח זמנים
-| חוזה | תוקף | גלגול |
-|------|------|-------|
-| MNQ 06-26 | עד 19/06/2026 | לגלגל ל-09-26 בתאריך 16-17/06 |
-| MNQ 09-26 | עד 18/09/2026 | — |
+### חוזים עתידיים
+MNQ פוקע כל רבעון (מרץ, יוני, ספטמבר, דצמבר) ביום שישי השלישי של החודש. לגלגל לחוזה הבא כשבוע לפני הפקיעה, ולבדוק שהגרף ב-NT8 וב-TradingView על החוזה הפעיל.
 
 ## Dashboard
 - `מסחר/dashboard/dashboard.html` — local trading journal → Desktop → Vercel
 - **חשבון CLAUDE1** (קלוד אוטומציה): 13 עסקאות | 3W / 10L | Net: **-120 pts (-$240)**
 - **חשבון LUCID2**: פעיל
 - **חשבון EVAL1** (ישן): 6 עסקאות (1W/1BE/4L)
-- **רמות אחרון ידוע (2026-06-02 ~20:30):** CDH=30,712.5 | PDH=30,692 | Low=30,537
 
 ## ניתוח ביצועים — מה לא עובד (2026-05-27 עד 2026-06-02)
 
@@ -373,7 +364,7 @@ CVD > 8,000 rising = momentum mode
 
 **מה עובד:** T1, T2, T6 — HTF מאושר + CVD חיובי + בר סגור = רווח בכל פעם ✅
 
-## 3 כללים קריטיים לסשן הבא
+## 3 כללים קריטיים לכל סשן
 
 ```
 1. CVD חיובי > +500 לפני כל כניסה — אחרת לא נכנסים
